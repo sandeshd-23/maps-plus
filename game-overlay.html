@@ -1929,6 +1929,16 @@ function wantHighAccuracy() {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
   return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // iPad asking for the desktop site
 }
+// Chrome shows its location prompt again (even when location is allowed) if a page asks while its app window is
+// still opening, so the first location requests wait until the window is up: visible, then a moment more.
+function whenWindowReady(fn) {
+  const go = () => setTimeout(fn, 1500);
+  if (document.visibilityState === 'visible') { go(); return; }
+  document.addEventListener('visibilitychange', function h() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', h); go();
+  });
+}
 // Windows laptops have no GPS: the browser asks Windows Location (Wi-Fi based), which can be switched off
 // in Windows Settings even when the browser allows the site, so say where to look.
 function locationErrorMsg(e) {
@@ -2871,7 +2881,7 @@ async function checkWeather() {
 setInterval(checkWeather, 15 * 60 * 1000);
 
 Fog.enable(settings.fog === 'on');
-updateWatch();
+whenWindowReady(updateWatch);
 applyMapTheme();
 
 // ---------- Google map underneath, the one you actually touch ----------
@@ -3018,8 +3028,8 @@ window.initMap = () => {
     },{ enableHighAccuracy: wantHighAccuracy(), timeout: 15000, maximumAge: 60000 });
   }
   $('locate').onclick = () => locateMe(false);
-  locateMe(true);
-  updateWatch();                       // collection book / fog: follow you while the app is open
+  // Find you once at startup, and follow you for the collection book / fog while the app is open.
+  whenWindowReady(() => { locateMe(true); updateWatch(); });
   startupShortcut();
 
   setTimeout(checkWeather, 1500);
