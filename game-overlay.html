@@ -1911,7 +1911,7 @@ function updateWatch() {
   watchId = null; watchKind = want;
   if (want === null) { lastFix = null; return; }
   if (want === 'web') {
-    watchId = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    watchId = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: wantHighAccuracy(), maximumAge: 2000, timeout: 20000 });
   } else {
     Native.watch(onFix, (e) => onFixError({ code: e && e.code === 'NOT_AUTHORIZED' ? 1 : 2 })).then((id) => {
       if (watchKind === 'native' && watchId === null) watchId = id; else Native.clearWatch(id);
@@ -1920,6 +1920,14 @@ function updateWatch() {
 }
 function onFixError(e) {
   if (nav.active) msg(e.code === 1 ? locationErrorMsg(e) : 'Looking for GPS signal...');
+}
+// Phones have GPS, so they ask for the precise (high-accuracy) fix. Laptops and desktops find you by Wi-Fi either way,
+// and Chrome asks again about precise location on every start when a page wants high accuracy, so they ask normally.
+function wantHighAccuracy() {
+  if (window.Native && Native.isApp) return true;
+  const ua = navigator.userAgent;
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+  return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // iPad asking for the desktop site
 }
 // Windows laptops have no GPS: the browser asks Windows Location (Wi-Fi based), which can be switched off
 // in Windows Settings even when the browser allows the site, so say where to look.
@@ -3007,7 +3015,7 @@ window.initMap = () => {
     }, (err) => {
       if (startup) { if (!dest) msg('Search, or tap a spot,<br>then press GO!'); }
       else msg(locationErrorMsg(err));
-    },{ enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    },{ enableHighAccuracy: wantHighAccuracy(), timeout: 15000, maximumAge: 60000 });
   }
   $('locate').onclick = () => locateMe(false);
   locateMe(true);
