@@ -1929,10 +1929,12 @@ function wantHighAccuracy() {
   if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
   return /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // iPad asking for the desktop site
 }
-// Chrome shows its location prompt again (even when location is allowed) if a page asks while its app window is
-// still opening, so the first location requests wait until the window is up: visible, then a moment more.
+// Chrome shows its location prompt again (even when location is allowed) if a page asks within the first seconds
+// of a new app window, so on PCs the first location requests wait until the window has been open ~4 s.
+// Phones start at once (their GPS needs the head start).
 function whenWindowReady(fn) {
-  const go = () => setTimeout(fn, 1500);
+  const wait = wantHighAccuracy() ? 0 : Math.max(0, 4000 - performance.now());
+  const go = () => setTimeout(fn, wait);
   if (document.visibilityState === 'visible') { go(); return; }
   document.addEventListener('visibilitychange', function h() {
     if (document.visibilityState !== 'visible') return;
